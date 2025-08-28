@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+
+{% block title %}Home - Lost & Found Portal{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="hero-section">
+    <div class="container">
+        <div class="row align-items-center min-vh-100">
+            <div class="col-lg-6">
+                <div class="hero-content animate-on-scroll">
+                    <h1 class="display-4 fw-bold mb-4">
+                        Lost Something? Found Something?
+                        <span class="text-warning">We're Here to Help!</span>
+
+                    </h1>
+                    <p class="lead mb-4">
+                        Our Lost & Found Portal connects people who have lost items with those who have found them. 
+                        Submit your lost or found items and help reunite belongings with their owners.
+                    </p>
+                    <div class="d-flex flex-wrap gap-3">
+                        <a href="{{ url_for('submit_item_page') }}" class="btn btn-primary btn-lg">
+                            <i class="bi bi-plus-circle me-2"></i>Submit Item
+                        </a>
+                        <a href="{{ url_for('browse_items') }}" class="btn btn-primary btn-lg">
+                            <i class="bi bi-search me-2"></i>Browse Items
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="hero-image text-center animate-on-scroll">
+                    <div class="floating-icons">
+                        <i class="bi bi-search floating-icon icon-1"></i>
+                        <i class="bi bi-heart floating-icon icon-2"></i>
+                        <i class="bi bi-house floating-icon icon-3"></i>
+                        <i class="bi bi-phone floating-icon icon-4"></i>
+                        <i class="bi bi-bag floating-icon icon-5"></i>
+                        <i class="bi bi-key floating-icon icon-6"></i>
+                    </div>
+                    <div class="hero-circle">
+                        <i class="bi bi-search-heart display-1 text-primary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Features Section -->
+<section class="py-5 bg-light">
+    <div class="container">
+        <div class="row text-center mb-5">
+            <div class="col-lg-6 mx-auto">
+                <h2 class="display-5 fw-bold mb-3">How It Works</h2>
+                <p class="lead">Simple steps to help you find what you've lost or return what you've found</p>
+            </div>
+        </div>
+        
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="card feature-card h-100 border-0 shadow-sm">
+                    <div class="card-body text-center p-4">
+                        <div class="feature-icon mb-3">
+                            <i class="bi bi-pencil-square display-4 text-primary"></i>
+                        </div>
+                        <h4 class="fw-bold mb-3">1. Submit Item</h4>
+                        <p class="text-muted">Report your lost item or submit something you've found with detailed description and photos.</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="card feature-card h-100 border-0 shadow-sm">
+                    <div class="card-body text-center p-4">
+                        <div class="feature-icon mb-3">
+                            <i class="bi bi-shield-check display-4 text-success"></i>
+                        </div>
+                        <h4 class="fw-bold mb-3">2. Moderation</h4>
+                        <p class="text-muted">Our moderators review all submissions to ensure quality and prevent spam before approval.</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="card feature-card h-100 border-0 shadow-sm">
+                    <div class="card-body text-center p-4">
+                        <div class="feature-icon mb-3">
+                            <i class="bi bi-heart-fill display-4 text-danger"></i>
+                        </div>
+                        <h4 class="fw-bold mb-3">3. Reconnect</h4>
+                        <p class="text-muted">Browse approved items, claim found items, and help reunite lost belongings with their owners.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Stats Section -->
+<section class="py-5">
+    <div class="container">
+        <div class="row text-center">
+            <div class="col-md-3 mb-4">
+                <div class="stat-item">
+                    <h3 class="display-4 fw-bold text-primary counter" data-target="127">0</h3>
+                    <p class="text-muted">Items Reunited</p>
+                </div>
+            </div>
+            <div class="col-md-3 mb-4">
+                <div class="stat-item">
+                    <h3 class="display-4 fw-bold text-success counter" data-target="89">0</h3>
+                    <p class="text-muted">Happy Users</p>
+                </div>
+            </div>
+            <div class="col-md-3 mb-4">
+                <div class="stat-item">
+                    <h3 class="display-4 fw-bold text-info counter" data-target="245">0</h3>
+                    <p class="text-muted">Active Listings</p>
+                </div>
+            </div>
+            <div class="col-md-3 mb-4">
+                <div class="stat-item">
+                    <h3 class="display-4 fw-bold text-warning counter" data-target="98">0</h3>
+                    <p class="text-muted">Success Rate %</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    
+    const counters = document.querySelectorAll('.counter');
+    const observerOptions = {
+        threshold: 0.5,
+        rootMargin: '0px 0px -100px 0px'
+    };
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                const counter = entry.target;
+                const target = parseInt(counter.getAttribute('data-target'));
+                animateCounter(counter, target);
+                observer.unobserve(counter);
+            }
+        });
+    }, observerOptions);
+
+    counters.forEach(counter => observer.observe(counter));
+
+    function animateCounter(element, target) {
+        let current = 0;
+        const increment = target / 100;
+        const timer = setInterval(() => {
+            current += increment;
+            if (current >= target) {
+                element.textContent = target;
+                clearInterval(timer);
+            } else {
+                element.textContent = Math.ceil(current);
+            }
+        }, 20);
+    }
+
+    // Animate elements on scroll
+    const animateElements = document.querySelectorAll('.animate-on-scroll');
+    const animateObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('animate-in');
+            }
+        });
+    }, { threshold: 0.1 });
+
+    animateElements.forEach(el => animateObserver.observe(el));
+});
+</script>
+{% endblock %}

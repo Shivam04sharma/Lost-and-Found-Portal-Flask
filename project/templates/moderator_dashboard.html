@@ -1,0 +1,389 @@
+{% extends "base.html" %}
+
+{% block title %}Moderator Dashboard - Lost & Found Portal{% endblock %}
+
+{% block content %}
+<section class="py-5">
+    <div class="container">
+        <!-- Header -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card bg-dark text-white">
+                    <div class="card-body">
+                        <h2 class="card-title mb-1">
+                            <i class="bi bi-shield-check me-2"></i>Moderator Dashboard
+                        </h2>
+                        <p class="card-text mb-0">Review and manage submitted items</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stats Overview -->
+        <div class="row mb-4">
+            <div class="col-md-6 col-lg-3 mb-3">
+                <div class="card bg-warning bg-opacity-10 border-warning">
+                    <div class="card-body text-center">
+                        <i class="bi bi-clock-history text-warning display-6"></i>
+                        <h3 class="mt-2 mb-1" id="pendingStatsCount">0</h3>
+                        <p class="text-warning mb-0">Pending Review</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3 mb-3">
+                <div class="card bg-success bg-opacity-10 border-success">
+                    <div class="card-body text-center">
+                        <i class="bi bi-check-circle text-success display-6"></i>
+                        <h3 class="mt-2 mb-1" id="approvedStatsCount">0</h3>
+                        <p class="text-success mb-0">Approved</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3 mb-3">
+                <div class="card bg-primary bg-opacity-10 border-primary">
+                    <div class="card-body text-center">
+                        <i class="bi bi-heart text-primary display-6"></i>
+                        <h3 class="mt-2 mb-1" id="claimedStatsCount">0</h3>
+                        <p class="text-primary mb-0">Claimed</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3 mb-3">
+                <div class="card bg-danger bg-opacity-10 border-danger">
+                    <div class="card-body text-center">
+                        <i class="bi bi-x-circle text-danger display-6"></i>
+                        <h3 class="mt-2 mb-1" id="rejectedStatsCount">0</h3>
+                        <p class="text-danger mb-0">Rejected</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pending Items Section -->
+        <div class="row">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0">
+                            <i class="bi bi-exclamation-triangle text-warning me-2"></i>
+                            Pending Items <span class="badge bg-warning" id="pendingBadge">0</span>
+                        </h4>
+                        <button class="btn btn-outline-primary btn-sm" onclick="loadPendingItems()">
+                            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div id="pendingItemsContainer">
+                            <div class="text-center py-4">
+                                <div class="spinner-border text-primary" role="status">
+                                    <span class="visually-hidden">Loading...</span>
+                                </div>
+                                <p class="mt-2 text-muted">Loading pending items...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+
+<div class="modal fade" id="reviewModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Review Item</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6" id="reviewImageContainer">
+                        <img id="reviewImage" class="img-fluid rounded mb-3" alt="Item image">
+                    </div>
+                    <div class="col-md-6">
+                        <h4 id="reviewTitle" class="mb-3"></h4>
+                        <div class="mb-3">
+                            <span class="badge" id="reviewType"></span>
+                            <span class="badge bg-warning ms-2">PENDING</span>
+                        </div>
+                        <div class="mb-3">
+                            <h6>Description:</h6>
+                            <p id="reviewDescription"></p>
+                        </div>
+                        <div class="mb-3">
+                            <h6>Submitted by:</h6>
+                            <p id="reviewCreatedBy"></p>
+                        </div>
+                        <div class="mb-3">
+                            <h6>Date:</h6>
+                            <p id="reviewDate"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="rejectBtn">
+                    <i class="bi bi-x-circle me-2"></i>Reject
+                </button>
+                <button type="button" class="btn btn-success" id="approveBtn">
+                    <i class="bi bi-check-circle me-2"></i>Approve
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentReviewItemId = null;
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadPendingItems();
+    loadStats();
+});
+
+async function loadPendingItems() {
+    try {
+        const response = await fetch('/api/items/pending');
+        const items = await response.json();
+
+        if (response.ok) {
+            displayPendingItems(items);
+            document.getElementById('pendingBadge').textContent = items.length;
+            document.getElementById('pendingStatsCount').textContent = items.length;
+        } else {
+            showToast('Failed to load pending items', 'error');
+        }
+    } catch (error) {
+        showToast('Network error. Please try again.', 'error');
+    }
+}
+
+async function loadStats() {
+    try {
+        const response = await fetch('/api/items');
+        const items = await response.json();
+
+        if (response.ok) {
+            updateStats(items);
+        }
+    } catch (error) {
+        console.error('Failed to load stats:', error);
+    }
+}
+
+function displayPendingItems(items) {
+    const container = document.getElementById('pendingItemsContainer');
+    
+    if (items.length === 0) {
+        container.innerHTML = `
+            <div class="text-center py-5">
+                <i class="bi bi-check-circle display-1 text-success mb-3"></i>
+                <h4>All Caught Up!</h4>
+                <p class="text-muted">No items pending review at this time.</p>
+            </div>
+        `;
+        return;
+    }
+
+    const itemsHTML = items.map(item => {
+        const typeClass = item.type === 'lost' ? 'bg-danger' : 'bg-success';
+        const typeIcon = item.type === 'lost' ? 'bi-search' : 'bi-check-circle';
+
+        return `
+            <div class="card mb-3 border-0 shadow-sm pending-item-card" data-item-id="${item.id}">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-2 text-center">
+                            ${item.image_filename ? `
+                                <img src="/static/uploads/${item.image_filename}" 
+                                     class="img-thumbnail" 
+                                     style="width: 80px; height: 80px; object-fit: cover;" 
+                                     alt="${item.title}">
+                            ` : `
+                                <div class="bg-light rounded d-flex align-items-center justify-content-center" 
+                                     style="width: 80px; height: 80px;">
+                                    <i class="bi bi-image text-muted"></i>
+                                </div>
+                            `}
+                        </div>
+                        <div class="col-md-7">
+                            <div class="d-flex align-items-center mb-2">
+                                <h5 class="mb-0 me-3">${item.title}</h5>
+                                <span class="badge ${typeClass}">
+                                    <i class="bi ${typeIcon} me-1"></i>${item.type.toUpperCase()}
+                                </span>
+                                <span class="badge bg-warning ms-2">PENDING</span>
+                            </div>
+                            <p class="text-muted mb-2">${truncateText(item.description, 150)}</p>
+                            <small class="text-muted">
+                                <i class="bi bi-person me-1"></i>By ${item.created_by_name || 'Unknown'}
+                                <span class="ms-3">
+                                    <i class="bi bi-calendar me-1"></i>${formatDate(item.created_at)}
+                                </span>
+                            </small>
+                        </div>
+                        <div class="col-md-3 text-end">
+                            <div class="btn-group-vertical w-100">
+                                <button class="btn btn-outline-primary btn-sm mb-2" 
+                                        onclick="openReviewModal(${item.id})">
+                                    <i class="bi bi-eye me-1"></i>Review
+                                </button>
+                                <div class="btn-group w-100">
+                                    <button class="btn btn-success btn-sm" 
+                                            onclick="moderateItem(${item.id}, 'approve')">
+                                        <i class="bi bi-check me-1"></i>Approve
+                                    </button>
+                                    <button class="btn btn-danger btn-sm" 
+                                            onclick="moderateItem(${item.id}, 'reject')">
+                                        <i class="bi bi-x me-1"></i>Reject
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    container.innerHTML = itemsHTML;
+}
+
+async function openReviewModal(itemId) {
+    try {
+        const response = await fetch('/api/items/pending');
+        const items = await response.json();
+        const item = items.find(i => i.id === itemId);
+
+        if (!item) {
+            showToast('Item not found', 'error');
+            return;
+        }
+
+        currentReviewItemId = itemId;
+
+        // Populate modal
+        document.getElementById('reviewTitle').textContent = item.title;
+        document.getElementById('reviewDescription').textContent = item.description;
+        document.getElementById('reviewCreatedBy').textContent = item.created_by_name || 'Unknown';
+        document.getElementById('reviewDate').textContent = formatDate(item.created_at);
+
+        const reviewType = document.getElementById('reviewType');
+        reviewType.textContent = item.type.toUpperCase();
+        reviewType.className = `badge ${item.type === 'lost' ? 'bg-danger' : 'bg-success'}`;
+
+        
+        const reviewImageContainer = document.getElementById('reviewImageContainer');
+        const reviewImage = document.getElementById('reviewImage');
+        
+        if (item.image_filename) {
+            reviewImage.src = `/static/uploads/${item.image_filename}`;
+            reviewImageContainer.style.display = 'block';
+        } else {
+            reviewImageContainer.style.display = 'none';
+        }
+
+        
+        document.getElementById('approveBtn').onclick = () => moderateItem(itemId, 'approve');
+        document.getElementById('rejectBtn').onclick = () => moderateItem(itemId, 'reject');
+
+        const modal = new bootstrap.Modal(document.getElementById('reviewModal'));
+        modal.show();
+
+    } catch (error) {
+        showToast('Failed to load item details', 'error');
+    }
+}
+
+async function moderateItem(itemId, action) {
+    const actionText = action === 'approve' ? 'approve' : 'reject';
+    
+    try {
+        const response = await fetch(`/api/item/${itemId}/${actionText}`, { 
+            method: 'POST', 
+            credentials: 'same-origin'
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            showToast(`Item ${actionText}d successfully!`, 'success');
+            
+            // Hide modal if open
+            const modal = bootstrap.Modal.getInstance(document.getElementById('reviewModal'));
+            if (modal) modal.hide();
+            
+            
+            const itemCard = document.querySelector(`.pending-item-card[data-item-id="${itemId}"]`);
+            if (itemCard) itemCard.remove();
+
+            // Update pending badge and stats
+            const currentCount = parseInt(document.getElementById('pendingBadge').textContent);
+            const newCount = Math.max(0, currentCount - 1);
+            document.getElementById('pendingBadge').textContent = newCount;
+            document.getElementById('pendingStatsCount').textContent = newCount;
+
+        } else {
+            showToast(result.message || `Failed to ${actionText} item`, 'error');
+        }
+    } catch (error) {
+        console.error(error);
+        showToast('Network error. Please try again.', 'error');
+    }
+}
+
+
+function updateStats(items) {
+    const stats = items.reduce((acc, item) => {
+        acc[item.status] = (acc[item.status] || 0) + 1;
+        return acc;
+    }, {});
+
+    document.getElementById('approvedStatsCount').textContent = stats.approved || 0;
+    document.getElementById('claimedStatsCount').textContent = stats.claimed || 0;
+    document.getElementById('rejectedStatsCount').textContent = stats.rejected || 0;
+
+    
+    animateCounters();
+}
+
+function animateCounters() {
+    const counters = ['pendingStatsCount', 'approvedStatsCount', 'claimedStatsCount', 'rejectedStatsCount'];
+    
+    counters.forEach(id => {
+        const element = document.getElementById(id);
+        const target = parseInt(element.textContent);
+        let current = 0;
+        const increment = Math.max(target / 20, 1);
+        
+        const timer = setInterval(() => {
+            current += increment;
+            if (current >= target) {
+                element.textContent = target;
+                clearInterval(timer);
+            } else {
+                element.textContent = Math.ceil(current);
+            }
+        }, 30);
+    });
+}
+
+function truncateText(text, maxLength) {
+    return text.length > maxLength ? text.substring(0, maxLength) + '...' : text;
+}
+
+function formatDate(dateString) {
+    return new Date(dateString).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+    });
+}
+</script>
+{% endblock %}

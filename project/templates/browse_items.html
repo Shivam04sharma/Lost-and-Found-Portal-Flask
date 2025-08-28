@@ -1,0 +1,342 @@
+{% extends "base.html" %}
+
+{% block title %}Browse Items - Lost & Found Portal{% endblock %}
+
+{% block content %}
+<section class="py-5">
+    <div class="container">
+        <!-- Header -->
+        <div class="row mb-4">
+            <div class="col-lg-8">
+                <h2 class="fw-bold mb-2">Browse Items</h2>
+                <p class="text-muted">Find lost items or see what's been found</p>
+            </div>
+            <div class="col-lg-4">
+                <div class="d-flex gap-2">
+                    <input type="text" class="form-control" id="searchInput" placeholder="Search items...">
+                    <button class="btn btn-outline-primary" id="searchBtn">
+                        <i class="bi bi-search"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="row align-items-center">
+                            <div class="col-md-4">
+                                <label for="typeFilter" class="form-label mb-2">Filter by Type</label>
+                                <select class="form-select" id="typeFilter">
+                                    <option value="">All Items</option>
+                                    <option value="lost">Lost Items</option>
+                                    <option value="found">Found Items</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="sortBy" class="form-label mb-2">Sort by</label>
+                                <select class="form-select" id="sortBy">
+                                    <option value="newest">Newest First</option>
+                                    <option value="oldest">Oldest First</option>
+                                    <option value="title">Title A-Z</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4 d-flex align-items-end">
+                                <button class="btn btn-outline-secondary w-100" id="clearFilters">
+                                    <i class="bi bi-arrow-clockwise me-2"></i>Clear Filters
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+       
+        <div class="row" id="itemsContainer">
+            
+        </div>
+
+        <!-- Loading Spinner -->
+        <div class="text-center py-5" id="loadingSpinner">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-2 text-muted">Loading items...</p>
+        </div>
+
+        <!-- No Items Message -->
+        <div class="text-center py-5 d-none" id="noItemsMessage">
+            <i class="bi bi-inbox display-1 text-muted mb-3"></i>
+            <h4>No Items Found</h4>
+            <p class="text-muted">No items match your current search or filter criteria.</p>
+        </div>
+    </div>
+</section>
+
+<!-- Item Modal -->
+<div class="modal fade" id="itemModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6" id="modalImageContainer">
+                        <img id="modalImage" class="img-fluid rounded" alt="Item image">
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <span class="badge" id="modalType"></span>
+                            <span class="badge bg-success ms-1" id="modalStatus"></span>
+                        </div>
+                        <p id="modalDescription" class="mb-3"></p>
+                        <p class="text-muted mb-1">Posted by: <span id="modalCreatedBy"></span></p>
+                        <p class="text-muted">Date: <span id="modalDate"></span></p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="claimBtn" style="display: none;">
+                    <i class="bi bi-hand-thumbs-up me-2"></i>Claim This Item
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allItems = [];
+let filteredItems = [];
+
+document.addEventListener('DOMContentLoaded', function() {
+    const itemsContainer = document.getElementById('itemsContainer');
+    const loadingSpinner = document.getElementById('loadingSpinner');
+    const noItemsMessage = document.getElementById('noItemsMessage');
+    const searchInput = document.getElementById('searchInput');
+    const typeFilter = document.getElementById('typeFilter');
+    const sortBy = document.getElementById('sortBy');
+    const clearFiltersBtn = document.getElementById('clearFilters');
+    const itemModal = new bootstrap.Modal(document.getElementById('itemModal'));
+
+   
+    loadItems();
+
+    // Event listeners
+    searchInput.addEventListener('input', debounce(applyFilters, 300));
+    typeFilter.addEventListener('change', applyFilters);
+    sortBy.addEventListener('change', applyFilters);
+    clearFiltersBtn.addEventListener('click', clearFilters);
+
+    async function loadItems() {
+        try {
+            showLoading(true);
+            const response = await fetch('/api/items');
+            allItems = await response.json();
+            filteredItems = [...allItems];
+            applyFilters();
+        } catch (error) {
+            showToast('Failed to load items', 'error');
+        } finally {
+            showLoading(false);
+        }
+    }
+
+    function applyFilters() {
+        const searchTerm = searchInput.value.toLowerCase();
+        const typeValue = typeFilter.value;
+        const sortValue = sortBy.value;
+
+        // Filter items
+        filteredItems = allItems.filter(item => {
+            const matchesSearch = !searchTerm || 
+                item.title.toLowerCase().includes(searchTerm) ||
+                item.description.toLowerCase().includes(searchTerm);
+            
+            const matchesType = !typeValue || item.type === typeValue;
+
+            return matchesSearch && matchesType;
+        });
+
+        // Sort items
+        switch (sortValue) {
+            case 'oldest':
+                filteredItems.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+                break;
+            case 'title':
+                filteredItems.sort((a, b) => a.title.localeCompare(b.title));
+                break;
+            case 'newest':
+            default:
+                filteredItems.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+                break;
+        }
+
+        renderItems();
+    }
+
+    function renderItems() {
+        if (filteredItems.length === 0) {
+            itemsContainer.innerHTML = '';
+            noItemsMessage.classList.remove('d-none');
+            return;
+        }
+
+        noItemsMessage.classList.add('d-none');
+
+        const itemsHTML = filteredItems.map(item => {
+            const imageUrl = item.image_filename 
+                ? `/static/uploads/${item.image_filename}` 
+                : 'https://images.pexels.com/photos/416978/pexels-photo-416978.jpeg?auto=compress&cs=tinysrgb&w=300&h=200&fit=crop';
+
+            const typeClass = item.type === 'lost' ? 'bg-danger' : 'bg-success';
+            const typeIcon = item.type === 'lost' ? 'bi-search' : 'bi-check-circle';
+
+            return `
+                <div class="col-lg-4 col-md-6 mb-4">
+                    <div class="card item-card h-100 shadow-sm border-0" data-item-id="${item.id}">
+                        <div class="card-img-wrapper">
+                            <img src="${imageUrl}" class="card-img-top" alt="${item.title}" style="height: 200px; object-fit: cover;">
+                            <div class="card-img-overlay p-2">
+                                <span class="badge ${typeClass}">
+                                    <i class="bi ${typeIcon} me-1"></i>${item.type.toUpperCase()}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="card-body d-flex flex-column">
+                            <h5 class="card-title fw-bold">${item.title}</h5>
+                            <p class="card-text text-muted flex-grow-1">${truncateText(item.description, 100)}</p>
+                            <div class="mt-auto">
+                                <small class="text-muted">
+                                    <i class="bi bi-person me-1"></i>By ${item.created_by_name || 'Unknown'}
+                                    <br>
+                                    <i class="bi bi-calendar me-1"></i>${formatDate(item.created_at)}
+                                </small>
+                            </div>
+                        </div>
+                        <div class="card-footer bg-transparent border-0 pt-0">
+                            <button class="btn btn-outline-primary w-100 view-details-btn" data-item-id="${item.id}">
+                                <i class="bi bi-eye me-2"></i>View Details
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        itemsContainer.innerHTML = itemsHTML;
+
+        // Add event listeners to view details buttons
+        document.querySelectorAll('.view-details-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const itemId = parseInt(this.dataset.itemId);
+                showItemModal(itemId);
+            });
+        });
+    }
+
+    function showItemModal(itemId) {
+        const item = filteredItems.find(i => i.id === itemId);
+        if (!item) return;
+
+        // Populate modal
+        document.getElementById('modalTitle').textContent = item.title;
+        document.getElementById('modalDescription').textContent = item.description;
+        document.getElementById('modalCreatedBy').textContent = item.created_by_name || 'Unknown';
+        document.getElementById('modalDate').textContent = formatDate(item.created_at);
+
+        const modalType = document.getElementById('modalType');
+        modalType.textContent = item.type.toUpperCase();
+        modalType.className = `badge ${item.type === 'lost' ? 'bg-danger' : 'bg-success'}`;
+
+        document.getElementById('modalStatus').textContent = item.status.toUpperCase();
+
+        // Handle image
+        const modalImageContainer = document.getElementById('modalImageContainer');
+        const modalImage = document.getElementById('modalImage');
+        
+        if (item.image_filename) {
+            modalImage.src = `/static/uploads/${item.image_filename}`;
+            modalImageContainer.style.display = 'block';
+        } else {
+            modalImageContainer.style.display = 'none';
+        }
+
+        // Handle claim button
+        const claimBtn = document.getElementById('claimBtn');
+        checkAuthStatus().then(isLoggedIn => {
+            if (isLoggedIn && item.type === 'found' && item.status === 'approved') {
+                claimBtn.style.display = 'block';
+                claimBtn.onclick = () => claimItem(itemId);
+            } else {
+                claimBtn.style.display = 'none';
+            }
+        });
+
+        itemModal.show();
+    }
+
+    async function claimItem(itemId) {
+        try {
+            const response = await fetch(`/api/items/${itemId}/claim`, {
+                method: 'PUT'
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                showToast('Item claimed successfully!', 'success');
+                itemModal.hide();
+                loadItems(); 
+            } else {
+                showToast(result.message || 'Failed to claim item', 'error');
+            }
+        } catch (error) {
+            showToast('Network error. Please try again.', 'error');
+        }
+    }
+
+    function clearFilters() {
+        searchInput.value = '';
+        typeFilter.value = '';
+        sortBy.value = 'newest';
+        applyFilters();
+    }
+
+    function showLoading(show) {
+        loadingSpinner.style.display = show ? 'block' : 'none';
+    }
+
+    function truncateText(text, maxLength) {
+        return text.length > maxLength ? text.substring(0, maxLength) + '...' : text;
+    }
+
+    function formatDate(dateString) {
+        return new Date(dateString).toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric'
+        });
+    }
+
+    function debounce(func, wait) {
+        let timeout;
+        return function executedFunction(...args) {
+            const later = () => {
+                clearTimeout(timeout);
+                func(...args);
+            };
+            clearTimeout(timeout);
+            timeout = setTimeout(later, wait);
+        };
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,349 @@
+{% extends "base.html" %}
+
+{% block title %}User Dashboard - Lost & Found Portal{% endblock %}
+
+{% block content %}
+<section class="py-5">
+    <div class="container">
+        <!-- Welcome Header -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card bg-primary text-white">
+                    <div class="card-body">
+                        <h2 class="card-title mb-1">
+                            <i class="bi bi-person-circle me-2"></i>Welcome back, <span id="userName"></span>!
+                        </h2>
+                        <p class="card-text mb-0">Manage your lost and found items</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="row mb-4">
+            <div class="col-md-4 mb-3">
+                <div class="card text-center h-100 border-0 shadow-sm quick-action-card">
+                    <div class="card-body">
+                        <i class="bi bi-plus-circle display-4 text-primary mb-3"></i>
+                        <h5 class="card-title">Submit Item</h5>
+                        <p class="card-text">Report a lost item or submit something you found</p>
+                        <a href="{{ url_for('submit_item_page') }}" class="btn btn-primary">Submit Now</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card text-center h-100 border-0 shadow-sm quick-action-card">
+                    <div class="card-body">
+                        <i class="bi bi-search display-4 text-success mb-3"></i>
+                        <h5 class="card-title">Browse Items</h5>
+                        <p class="card-text">Look for your lost items or claim found ones</p>
+                        <a href="{{ url_for('browse_items') }}" class="btn btn-success">Browse Now</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card text-center h-100 border-0 shadow-sm quick-action-card">
+                    <div class="card-body">
+                        <i class="bi bi-clock-history display-4 text-info mb-3"></i>
+                        <h5 class="card-title">View History</h5>
+                        <p class="card-text">Check the status of your submitted items</p>
+                        <button class="btn btn-info" onclick="scrollToMyItems()">View Items</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="row mb-4">
+            <div class="col-md-3 mb-3">
+                <div class="card bg-warning bg-opacity-10 border-warning">
+                    <div class="card-body text-center">
+                        <i class="bi bi-clock text-warning display-6"></i>
+                        <h4 class="mt-2 mb-1" id="pendingCount">0</h4>
+                        <p class="text-warning mb-0">Pending</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card bg-success bg-opacity-10 border-success">
+                    <div class="card-body text-center">
+                        <i class="bi bi-check-circle text-success display-6"></i>
+                        <h4 class="mt-2 mb-1" id="approvedCount">0</h4>
+                        <p class="text-success mb-0">Approved</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card bg-primary bg-opacity-10 border-primary">
+                    <div class="card-body text-center">
+                        <i class="bi bi-heart text-primary display-6"></i>
+                        <h4 class="mt-2 mb-1" id="claimedCount">0</h4>
+                        <p class="text-primary mb-0">Claimed</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card bg-danger bg-opacity-10 border-danger">
+                    <div class="card-body text-center">
+                        <i class="bi bi-x-circle text-danger display-6"></i>
+                        <h4 class="mt-2 mb-1" id="rejectedCount">0</h4>
+                        <p class="text-danger mb-0">Rejected</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- My Items -->
+        <div class="row" id="myItemsSection">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0">
+                            <i class="bi bi-list-ul me-2"></i>My Items
+                        </h4>
+                        <button class="btn btn-outline-primary btn-sm" onclick="loadMyItems()">
+                            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        
+                        <div id="myItemsContainer">
+                            <div class="text-center py-4">
+                                <div class="spinner-border text-primary" role="status">
+                                    <span class="visually-hidden">Loading...</span>
+                                </div>
+                                <p class="mt-2 text-muted">Loading your items...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Set username
+    const username = sessionStorage.getItem('username') || 'User';
+    document.getElementById('userName').textContent = username;
+
+    
+    loadMyItems();
+});
+
+async function loadMyItems() {
+    try {
+        const response = await fetch('/api/my-items');
+        const items = await response.json();
+
+        if (response.ok) {
+            displayMyItems(items);
+            updateStats(items);
+        } else {
+            showToast('Failed to load items', 'error');
+        }
+    } catch (error) {
+        showToast('Network error. Please try again.', 'error');
+    }
+}
+
+function displayMyItems(items) {
+    const container = document.getElementById('myItemsContainer');
+    
+    if (items.length === 0) {
+        container.innerHTML = `
+            <div class="text-center py-4">
+                <i class="bi bi-inbox display-4 text-muted mb-3"></i>
+                <h5>No Items Yet</h5>
+                <p class="text-muted">You haven't submitted any items yet.</p>
+                <a href="{{ url_for('submit_item_page') }}" class="btn btn-primary">Submit Your First Item</a>
+            </div>
+        `;
+        return;
+    }
+
+    const itemsHTML = items.map(item => {
+        const statusClass = getStatusClass(item.status);
+        const statusIcon = getStatusIcon(item.status);
+        const typeClass = item.type === 'lost' ? 'text-danger' : 'text-success';
+        const typeIcon = item.type === 'lost' ? 'bi-search' : 'bi-check-circle';
+
+        return `
+            <div class="card mb-3 border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-8">
+                            <div class="d-flex align-items-center mb-2">
+                                <h5 class="card-title mb-0 me-3">${item.title}</h5>
+                                <span class="badge ${typeClass} bg-opacity-10 ${typeClass}">
+                                    <i class="bi ${typeIcon} me-1"></i>${item.type.toUpperCase()}
+                                </span>
+                                <span class="badge ${statusClass} ms-2">
+                                    <i class="bi ${statusIcon} me-1"></i>${item.status.toUpperCase()}
+                                </span>
+                            </div>
+                            <p class="card-text text-muted mb-2">${truncateText(item.description, 100)}</p>
+                            <small class="text-muted">
+                                <i class="bi bi-calendar me-1"></i>Submitted: ${formatDate(item.created_at)}
+                            </small>
+                        </div>
+                        <div class="col-md-4 text-end">
+                            ${item.image_filename ? `
+                                <img src="/static/uploads/${item.image_filename}" 
+                                     class="img-thumbnail mb-2" 
+                                     style="max-width: 80px; max-height: 80px; object-fit: cover;" 
+                                     alt="${item.title}">
+                            ` : ''}
+                            <div>
+                                <button class="btn btn-sm btn-outline-primary" onclick="viewItemDetails(${item.id}, '${item.title}', '${item.description}', '${item.type}', '${item.status}', '${item.image_filename || ''}', '${item.created_at}')">
+                                    <i class="bi bi-eye me-1"></i>Details
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    container.innerHTML = itemsHTML;
+}
+
+function updateStats(items) {
+    const stats = items.reduce((acc, item) => {
+        acc[item.status] = (acc[item.status] || 0) + 1;
+        return acc;
+    }, {});
+
+    document.getElementById('pendingCount').textContent = stats.pending || 0;
+    document.getElementById('approvedCount').textContent = stats.approved || 0;
+    document.getElementById('claimedCount').textContent = stats.claimed || 0;
+    document.getElementById('rejectedCount').textContent = stats.rejected || 0;
+
+    // Animate counters
+    animateCounters();
+}
+
+function animateCounters() {
+    const counters = ['pendingCount', 'approvedCount', 'claimedCount', 'rejectedCount'];
+    
+    counters.forEach(id => {
+        const element = document.getElementById(id);
+        const target = parseInt(element.textContent);
+        let current = 0;
+        const increment = target / 10;
+        
+        const timer = setInterval(() => {
+            current += increment;
+            if (current >= target) {
+                element.textContent = target;
+                clearInterval(timer);
+            } else {
+                element.textContent = Math.ceil(current);
+            }
+        }, 50);
+    });
+}
+
+function viewItemDetails(id, title, description, type, status, imageFilename, createdAt) {
+    // Create and show modal with item details
+    const modalHTML = `
+        <div class="modal fade" id="itemDetailsModal" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">${title}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row">
+                            ${imageFilename ? `
+                                <div class="col-md-6 mb-3">
+                                    <img src="/static/uploads/${imageFilename}" class="img-fluid rounded" alt="${title}">
+                                </div>
+                            ` : ''}
+                            <div class="${imageFilename ? 'col-md-6' : 'col-12'}">
+                                <div class="mb-3">
+                                    <span class="badge ${type === 'lost' ? 'bg-danger' : 'bg-success'}">${type.toUpperCase()}</span>
+                                    <span class="badge ${getStatusClass(status)} ms-2">${status.toUpperCase()}</span>
+                                </div>
+                                <h6>Description:</h6>
+                                <p>${description}</p>
+                                <p class="text-muted mb-0">
+                                    <i class="bi bi-calendar me-1"></i>Submitted: ${formatDate(createdAt)}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    // Remove existing modal if any
+    const existingModal = document.getElementById('itemDetailsModal');
+    if (existingModal) {
+        existingModal.remove();
+    }
+
+    // Add new modal to body
+    document.body.insertAdjacentHTML('beforeend', modalHTML);
+
+    // Show modal
+    const modal = new bootstrap.Modal(document.getElementById('itemDetailsModal'));
+    modal.show();
+
+    // Clean up modal after it's hidden
+    document.getElementById('itemDetailsModal').addEventListener('hidden.bs.modal', function() {
+        this.remove();
+    });
+}
+
+function getStatusClass(status) {
+    switch (status) {
+        case 'pending': return 'bg-warning';
+        case 'approved': return 'bg-success';
+        case 'claimed': return 'bg-primary';
+        case 'rejected': return 'bg-danger';
+        default: return 'bg-secondary';
+    }
+}
+
+function getStatusIcon(status) {
+    switch (status) {
+        case 'pending': return 'bi-clock';
+        case 'approved': return 'bi-check-circle';
+        case 'claimed': return 'bi-heart';
+        case 'rejected': return 'bi-x-circle';
+        default: return 'bi-question-circle';
+    }
+}
+
+function scrollToMyItems() {
+    document.getElementById('myItemsSection').scrollIntoView({ 
+        behavior: 'smooth',
+        block: 'start'
+    });
+}
+
+function truncateText(text, maxLength) {
+    return text.length > maxLength ? text.substring(0, maxLength) + '...' : text;
+}
+
+function formatDate(dateString) {
+    return new Date(dateString).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+    });
+}
+</script>
+{% endblock %}
